@@ -73,9 +73,10 @@ Verificado:
 # Pruebas de la lógica en Windows (pasa; una terminal abierta antes de instalar Swift no ve SDKROOT: abrir una nueva)
 swift test --package-path Packages/SleepCore
 
-# pymobiledevice3 responde; sin iPhone conectado la lista sale vacía
-pymobiledevice3 version
+# iPhone por USB (emparejado y de confianza; Modo Desarrollador activo)
 pymobiledevice3 usbmux list
+pymobiledevice3 amfi developer-mode-status
+pymobiledevice3 syslog live
 ```
 
 Sin verificar todavía (sesión 2 en adelante):
@@ -86,8 +87,7 @@ gh workflow run build-ipa.yml
 gh run watch
 gh run download --name SleepTracker-ipa
 
-# iPhone por USB
-pymobiledevice3 syslog live
+# Informes de cierre
 pymobiledevice3 crash pull .\crashes
 ```
 
@@ -111,6 +111,6 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
 - Pendiente fuera del código:
   - Activar el Modo Desarrollador de Windows.
   - Actualizar iTunes a 12.13.12.3 (la ventana de administrador se canceló).
-  - Confirmar que SideStore instala y renueva en iOS 27.2.1, y contar las apps activas: es el primer punto de la Fase 0 y bloquea la sesión 2.
-  - El iPhone todavía no se ha conectado por USB.
+  - iPhone comprobado por USB: emparejado y de confianza, Modo Desarrollador activo, LocalDevVPN instalada, syslog funciona.
+  - SideStore aún no está instalado (0 apps firmadas con Apple ID gratuito). Instalarlo con iloader, renovarlo una vez y fijar el límite de carga en 80 %: es el primer punto de la Fase 0 y bloquea la sesión 2.
 - Próxima sesión: 2 (Fase 0, modelo Opus): workflow de GitHub, XcodeGen, `project.yml` y primer IPA instalado.
