@@ -1,0 +1,116 @@
+# CLAUDE.md — Sleep Tracker
+
+App personal para iPhone que registra el sueño por audio: ronquidos, habla, tos, movimiento y posibles pausas respiratorias. Uso exclusivo del propietario del proyecto en un iPhone 15 Pro Max de pruebas (iOS 27.2.1), no un teléfono personal. Sin App Store, sin servidores, sin venta.
+
+El plan completo, con la investigación y las fuentes, está en `PLAN.md`. Léelo entero antes del primer cambio y vuelve a la sección correspondiente antes de empezar cada fase.
+
+## Entorno y restricciones
+
+- PC con Windows 11. No hay Mac, ni Xcode, ni simulador, ni vistas previas de SwiftUI.
+- El código que usa frameworks de Apple (AVFoundation, SoundAnalysis, SwiftUI, AppIntents, Charts) **solo compila en el runner macOS de GitHub Actions**. En Windows no se puede comprobar ni siquiera su sintaxis contra el SDK.
+- `Packages/SleepCore` usa solo Foundation y **debe compilar y pasar `swift test` en Windows**.
+- La app se instala como IPA sin firmar con SideStore / iloader y un Apple ID gratuito: firma de 7 días, máximo 3 apps activas (SideStore incluida), 10 App IDs nuevos por semana.
+- El iPhone se conecta por USB-C para syslog, informes de cierre y capturas (pymobiledevice3).
+
+## Reglas de trabajo
+
+1. **Cambios pequeños en la capa Apple.** Cada compilación en el runner tarda minutos y, si el repositorio es privado, hay unas 24 al mes. Agrupa cambios coherentes, pero no acumules cientos de líneas de código Apple sin compilar.
+2. **La lógica va en `SleepCore`, con pruebas.** La capa `App/` debe ser delgada: captura, clasificación, almacenamiento e interfaz.
+3. **No inventes APIs.** Antes de usar una API de Apple de la que no tengas certeza (sobre todo las de iOS 26 y 27: Liquid Glass, App Intents, Core AI), consulta la documentación oficial. Un nombre mal recordado cuesta una compilación.
+4. **El workflow se lanza a mano** (`workflow_dispatch`) o por etiqueta, no en cada push.
+5. **Nunca cambies el bundle ID** una vez fijado: cada cambio gasta un App ID semanal y deja la app anterior huérfana con sus datos.
+6. **Credenciales.** El Apple ID, su contraseña y los códigos de verificación los escribe el propietario del proyecto. No los pidas en el chat, no los guardes en archivos ni en el repositorio.
+7. **Puertas de fase.** No pases a la fase siguiente sin cumplir la puerta de salida descrita en `PLAN.md`. Si una decisión abierta bloquea el trabajo, pregunta.
+8. **Antes de instalar software en el PC o crear recursos externos** (repositorio, releases), pide confirmación.
+9. **Idioma.** Conversación y textos de la interfaz en español; código, identificadores, comentarios y mensajes de commit en inglés.
+10. **Salud.** La app no diagnostica. En la interfaz, las pausas respiratorias y las salidas de la cama se etiquetan siempre como "posible".
+11. **Al cerrar cada sesión**, actualiza la sección "Estado actual" de este archivo.
+12. **Mapa de sesiones.** `PLAN.md` reparte el trabajo en 12 sesiones con su entregable y el modelo recomendado. Trabaja solo el entregable de la sesión en curso; si terminas antes, cierra en vez de adelantar la siguiente. Si la sesión pide un modelo distinto del que está activo, avísalo al empezar.
+
+## Decisiones ya tomadas
+
+- Swift nativo: SwiftUI, AVAudioEngine y el clasificador integrado de SoundAnalysis (`SNClassifySoundRequest`, versión 1).
+- **Modo noche:** la app se queda en primer plano con la pantalla en negro puro, brillo a 0 y sin bloqueo automático. Por defecto no enciende ningún píxel. Si hay indicador opcional, es tenue y cambia de posición cada minuto. El modo boca abajo con sensor de proximidad se prueba en la Fase 1.
+- La sesión de audio se activa **solo con la app en primer plano**. Categoría `.record`, modo `.measurement`. Se mantiene `UIBackgroundModes: audio` como respaldo por si el teléfono se bloquea.
+- **Modo silencio:** la app no puede activar el modo de concentración. Expone tres App Intents (Iniciar noche, Terminar noche, Estado de la sesión) para un atajo "Dormir" asignado al botón de Acción. La app no emite sonidos ni vibraciones durante la sesión.
+- **Datos en archivos, sin base de datos.** Una carpeta por noche: `windows.csv`, `events.json`, `night.json`, `clips/` y el audio completo en AAC mono. Umbrales en `config.json`, editable sin recompilar.
+- `SoundClassifier` es un **protocolo** con una implementación (Apple). Cada fila de `windows.csv` lleva una columna `engine`. Esto prepara el interruptor de YAMNet de una actualización posterior.
+- Los tipos de evento viven en `SleepCore` y no dependen de las etiquetas de ningún modelo.
+- **Diseño:** Liquid Glass mediante componentes estándar de SwiftUI; tema oscuro fijo con fondo negro puro; vidrio solo en la capa de controles; ningún vidrio en el modo noche. Colores por evento: ronquido naranja, habla azul, tos amarillo, movimiento gris, posible pausa rojo. Cada evento tiene además símbolo y nombre.
+- La versión 1 no muestra etapas del sueño.
+- **Repositorio:** público, `misterdan100/sleep-tracker` (compilación en el runner gratis e ilimitada). Ningún dato de noches se sube al repositorio.
+- **Bundle ID:** `com.misterdan100.sleeptracker`. Fijo para siempre (regla 5).
+- Autor de los commits: "Mister" con el email noreply de GitHub (configurado solo en este repositorio).
+- `SleepCore`: `swift-tools-version:6.0`, pruebas con Swift Testing (`import Testing`).
+
+## Estructura prevista
+
+```text
+sleep_tracker/
+  PLAN.md
+  CLAUDE.md
+  project.yml                      XcodeGen: genera el .xcodeproj en el runner
+  .github/workflows/build-ipa.yml
+  App/                             solo compila en el runner macOS
+    SleepTrackerApp.swift
+    Audio/      AudioSession, CaptureEngine, LevelMeter, SoundClassifier, NightRecorder
+    Storage/    NightStore, ClipExtractor
+    UI/         TonightView, NightModeView, NightReportView, HistoryView, LogView
+    Intents/    StartNightIntent, StopNightIntent, NightStatusIntent
+  Packages/SleepCore/              Foundation pura: swift test en Windows
+    Sources/SleepCore/   Window, Event, EventAggregator, Rules, NightSummary, Config
+    Tests/SleepCoreTests/
+  tools/                           scripts de Python para graficar y calibrar
+```
+
+## Comandos habituales
+
+Herramientas en el PC (verificadas el 2026-11-30): git 2.55, gh 2.96 (cuenta `misterdan100`), Swift 6.4.3 (winget `Swift.Toolchain`) con Visual Studio Community 2022 (C++ x64/ARM64 y Windows 11 SDK 22621), Python 3.14 y uv, pymobiledevice3 11.67.2 (instalado con `uv tool` sobre Python 3.13), iTunes 12.13.10.3, iloader 2.4.3.
+
+Verificado:
+
+```powershell
+# Pruebas de la lógica en Windows (pasa; una terminal abierta antes de instalar Swift no ve SDKROOT: abrir una nueva)
+swift test --package-path Packages/SleepCore
+
+# pymobiledevice3 responde; sin iPhone conectado la lista sale vacía
+pymobiledevice3 version
+pymobiledevice3 usbmux list
+```
+
+Sin verificar todavía (sesión 2 en adelante):
+
+```powershell
+# Compilar el IPA en GitHub y descargarlo
+gh workflow run build-ipa.yml
+gh run watch
+gh run download --name SleepTracker-ipa
+
+# iPhone por USB
+pymobiledevice3 syslog live
+pymobiledevice3 crash pull .\crashes
+```
+
+Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Windows no puede crear el enlace simbólico `.build\debug` (aviso, no error); y aparece un aviso interno del toolchain sobre `wchar_t` en `WinSDK` que no afecta.
+
+## Decisiones abiertas
+
+- Apple ID principal o uno secundario para firmar.
+- Modo avión dentro del atajo "Dormir", o solo modo de concentración.
+- Cuántas noches de audio completo conservar en el teléfono.
+- Boca arriba o boca abajo como modo habitual (se decide tras las dos noches de la Fase 1).
+
+## Estado actual
+
+- 2026-11-30: plan aprobado.
+- 2026-11-30, sesión 1 (Fase 0) cerrada:
+  - Herramientas del PC instaladas y verificadas (ver "Comandos habituales").
+  - Repositorio git con la estructura prevista: carpetas de `App/` y `tools/` vacías, sin `project.yml` ni workflow.
+  - `Packages/SleepCore` sin lógica, con una prueba mínima; `swift test` pasa en Windows.
+  - Nombre del propietario retirado de `PLAN.md` y `CLAUDE.md`; el iPhone figura como teléfono de pruebas.
+- Pendiente fuera del código:
+  - Activar el Modo Desarrollador de Windows.
+  - Actualizar iTunes a 12.13.12.3 (la ventana de administrador se canceló).
+  - Confirmar que SideStore instala y renueva en iOS 27.2.1, y contar las apps activas: es el primer punto de la Fase 0 y bloquea la sesión 2.
+  - El iPhone todavía no se ha conectado por USB.
+- Próxima sesión: 2 (Fase 0, modelo Opus): workflow de GitHub, XcodeGen, `project.yml` y primer IPA instalado.

@@ -1,0 +1,36 @@
+# SwiftPM / Xcode build output
+.build/
+.swiftpm/
+build/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+Package.resolved
+
+# Generated IPA and archives
+*.ipa
+*.xcarchive/
+Payload/
+
+# Night data exported from the phone: never commit
+/nights/
+/crashes/
+*.m4a
+*.aac
+*.wav
+*.caf
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local Claude Code settings
+.claude/settings.local.json
