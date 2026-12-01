@@ -41,6 +41,7 @@ El plan completo, con la investigación y las fuentes, está en `PLAN.md`. Léel
   - `session.log` por noche y `Documents/app.log` global; las mismas líneas salen por syslog (subsistema `com.misterdan100.sleeptracker`).
   - `Documents/config.json` es opcional y puede traer solo las claves a cambiar; `config.example.json` se regenera en cada arranque con los valores por defecto.
   - Tras una interrupción (llamada, alarma) la captura se reanuda cuando iOS avisa del fin o la app vuelve al frente; a ciegas solo se reintenta a los 20 min, para no competir con una alarma que sigue sonando.
+  - El clasificador de Apple **falla en cuanto la app sale del primer plano** (comprobado en iOS 27.2.1: `com.apple.SoundAnalysis` error 2) y vuelve a funcionar al regresar. En segundo plano siguen el audio completo y las filas de nivel. El reintento se espacia de 30 s a 10 min y es inmediato cuando la app vuelve al frente.
 - `SoundClassifier` es un **protocolo** con una implementación (Apple). Cada fila de `windows.csv` lleva una columna `engine`. Esto prepara el interruptor de YAMNet de una actualización posterior.
 - Los tipos de evento viven en `SleepCore` y no dependen de las etiquetas de ningún modelo.
 - **Diseño:** Liquid Glass mediante componentes estándar de SwiftUI; tema oscuro fijo con fondo negro puro; vidrio solo en la capa de controles; ningún vidrio en el modo noche. Colores por evento: ronquido naranja, habla azul, tos amarillo, movimiento gris, posible pausa rojo. Cada evento tiene además símbolo y nombre.
@@ -74,7 +75,7 @@ sleep_tracker/
 
 ## Comandos habituales
 
-Herramientas en el PC (verificadas el 2026-11-30): git 2.55, gh 2.96 (cuenta `misterdan100`), Swift 6.4.3 (winget `Swift.Toolchain`) con Visual Studio Community 2022 (C++ x64/ARM64 y Windows 11 SDK 22621), Python 3.14 y uv, pymobiledevice3 11.67.2 (instalado con `uv tool` sobre Python 3.13), iTunes 12.13.10.3, iloader 2.4.3.
+Herramientas en el PC (verificadas el 2026-11-30): git 2.55, gh 2.96 (cuenta `misterdan100`), Swift 6.4.3 (winget `Swift.Toolchain`) con Visual Studio Community 2022 (C++ x64/ARM64 y Windows 11 SDK 22621), Python 3.14 y uv, pymobiledevice3 11.67.2 (instalado con `uv tool` sobre Python 3.13), iTunes 12.13.10.3, iloader 2.4.3, ffmpeg 9.0.2 con ffprobe (winget `Gyan.FFmpeg`).
 
 Verificado:
 
@@ -98,6 +99,12 @@ gh run view <run-id> --log-failed             # si falla: errores de xcodebuild
 # Mis apps > + > En mi iPhone > SideStore > el .ipa
 # <TEAMID>: sufijo del bundle ID de SideStore (pymobiledevice3 apps list -t User); no se escribe en el repositorio
 pymobiledevice3 apps push --documents com.SideStore.SideStore.<TEAMID> build\SleepTracker-<ver>-<build>.ipa Documents/SleepTracker-<ver>-<build>.ipa
+
+# Descargar los datos de la app (noches, app.log) a la carpeta local nights\, que git ignora
+pymobiledevice3 apps pull --documents com.misterdan100.sleeptracker.<TEAMID> Documents nights\<nombre>
+
+# Comprobar un trozo de audio
+ffprobe -v error -show_entries format=duration,bit_rate:stream=codec_name,sample_rate,channels nights\<nombre>\Documents\nights\<noche>\audio\part-0001.m4a
 ```
 
 Con `pymobiledevice3` usa PowerShell: Git Bash convierte las rutas que empiezan por `/` en rutas de Windows. En Git Bash `swift test` falla porque no ve `SDKROOT`.
@@ -144,11 +151,18 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
   - Puerta de la Fase 0 cumplida: la app abre y `swift test` pasa.
   - Sleep Tracker renovado una vez desde SideStore y sigue abriendo (2026-12-01).
 - Pendiente de la Fase 0, fuera del código: confirmar el límite de carga en 80 %.
-- 2026-12-01, sesión 3 (Fase 1), en curso:
-  - Código en la rama `session-3-audio`; se fusiona en `main` cuando pase la prueba corta en el iPhone.
+- 2026-12-01, sesión 3 (Fase 1) cerrada:
   - `SleepCore`: filas de ventana, CSV, niveles, ensamblador, configuración y `night.json`; 22 pruebas pasan en Windows.
-  - Capa Apple: sesión de audio, motor con tap, clasificador (protocolo + Apple v1), audio por trozos, grabador con interrupciones y pantalla de prueba. Compiló a la primera y sin advertencias (run 46683263161, versión 0.1.0 (2)).
-  - IPA copiado a la carpeta de SideStore (`SleepTracker-0.1.0-2.ipa`). Falta instalarlo y hacer la prueba corta: primer plano, teléfono bloqueado y una interrupción.
-  - Sin verificar: descargar la carpeta de la noche con `pymobiledevice3 apps pull --documents`.
-  - Nada del código de audio se ha ejecutado todavía en el teléfono.
-- Próxima sesión: cerrar la 3 con la prueba corta; después la 4 (modo noche y App Intents, modelo Opus).
+  - Capa Apple: sesión de audio, motor con tap, clasificador (protocolo + Apple v1), audio por trozos, grabador con interrupciones y pantalla de prueba. Compiló a la primera y sin advertencias.
+  - Prueba corta en el iPhone con la versión 0.1.0 (2), 3 min 20 s, noche `2026-12-01_11-50-20`:
+    - Primer plano: una fila cada 0,5 s sin huecos; habla hasta 0,95 y tos hasta 1,00 de confianza.
+    - Teléfono bloqueado: el audio y las filas de nivel siguen; el clasificador falla (ver "Captura").
+    - Interrupción (temporizador sonando): captura detenida y reanudada al volver la app al frente, 11 s sin audio. iOS no envió el aviso de fin de interrupción.
+    - Audio: AAC-LC mono 48 kHz, 32 kbps aceptados (unos 115 MB por 8 h); los dos trozos se leen con ffprobe y suman la duración registrada.
+    - Clasificador: ventana por defecto de 3 s, permitida de 0,5 a 15 s; 303 clases, y las 9 vigiladas existen con esos nombres.
+    - Micrófono del iPhone: fuentes "Bottom", "Front" y "Back"; por defecto queda "Bottom".
+  - Observaciones para las reglas (sesión 5): el ruido de fondo de la habitación (unos -64 dBFS) sale casi siempre como `music` y la clase `silence` no pasó de 0,003; el silencio habrá que decidirlo por nivel, no por clase.
+  - Versión 0.1.0 (3) (run 46697226698): reintento del clasificador espaciado e inmediato al volver al frente. Compila sin advertencias y el IPA está en la carpeta de SideStore; **ese cambio no se ha ejecutado en el teléfono**.
+  - `session-3-audio` fusionada en `main`.
+- Pendiente de la Fase 1, fuera de la sesión 3: grabar un tramo con cada micrófono (selector de la pantalla de prueba) y ver si una alarma en pantalla, sin tocar el teléfono, deja la captura esperando los 20 min.
+- Próxima sesión: la 4 (modo noche y App Intents, modelo Opus).
