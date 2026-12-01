@@ -4,6 +4,8 @@ import PackageDescription
 
 let package = Package(
     name: "SleepCore",
+    // Matches the app's deployment target; ignored when building on Windows.
+    platforms: [.iOS("26.0")],
     products: [
         .library(name: "SleepCore", targets: ["SleepCore"]),
     ],
