@@ -78,6 +78,8 @@ final class NightRecorder: @unchecked Sendable {
 
         var classifierRunning = false
         var classifierRetryAt: Date?
+        /// Wait before the next classifier start; doubles after each failure.
+        var classifierRetryDelay = NightRecorder.classifierRetryBase
         var classesWritten = false
         var windowSeconds: Double
 
@@ -582,8 +584,8 @@ final class NightRecorder: @unchecked Sendable {
         } catch {
             night.classifierRunning = false
             night.counters.classifierFailures += 1
-            night.classifierRetryAt = Date().addingTimeInterval(30)
-            log.add("classifier", "could not start: \(describe(error)); next try in 30 s")
+            let delay = scheduleClassifierRetry(night)
+            log.add("classifier", "could not start: \(describe(error)); next try in \(delay) s")
         }
     }
 
@@ -592,6 +594,7 @@ final class NightRecorder: @unchecked Sendable {
         for event in classifier.drain() {
             switch event {
             case .window(let classification):
+                night.classifierRetryDelay = Self.classifierRetryBase
                 rows += stretch.assembler.addClassification(classification, streamTime: streamTime)
             case .failed(let message):
                 classifierStopped(night, why: "failed: \(message)", stretch: stretch)
@@ -607,9 +610,25 @@ final class NightRecorder: @unchecked Sendable {
     private func classifierStopped(_ night: NightState, why: String, stretch: Stretch) {
         night.counters.classifierFailures += 1
         night.classifierRunning = false
-        night.classifierRetryAt = Date().addingTimeInterval(30)
         classifier.stop()
-        log.add("classifier", String(format: "%@ at offset %.1f s; next try in 30 s", why, offset(of: stretch)))
+        let delay = scheduleClassifierRetry(night)
+        log.add(
+            "classifier",
+            String(format: "%@ at offset %.1f s; next try in %d s", why, offset(of: stretch), delay))
+    }
+
+    private static let classifierRetryBase = 30.0
+
+    /// Sets the time of the next classifier start and returns the wait in
+    /// seconds. The built-in classifier fails for as long as the app is in
+    /// the background, so the wait doubles after each failure, up to ten
+    /// minutes, and a locked night does not fill the log. A result or the app
+    /// coming back to the front brings it down again.
+    private func scheduleClassifierRetry(_ night: NightState) -> Int {
+        let delay = night.classifierRetryDelay
+        night.classifierRetryAt = Date().addingTimeInterval(delay)
+        night.classifierRetryDelay = min(delay * 2, 600)
+        return Int(delay)
     }
 
     /// Writes the engine's class list next to the night's data and reports
@@ -689,6 +708,11 @@ final class NightRecorder: @unchecked Sendable {
         }
         if name == "active", phase == .interrupted {
             tryResume(trigger: "app became active")
+        } else if name == "active", phase == .recording, !night.classifierRunning, night.classifierRetryAt != nil {
+            // The next buffer starts the classifier again.
+            night.classifierRetryAt = Date()
+            night.classifierRetryDelay = Self.classifierRetryBase
+            log.add("classifier", "the app is active: trying again now")
         }
     }
 
