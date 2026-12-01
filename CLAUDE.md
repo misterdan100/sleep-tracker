@@ -78,16 +78,24 @@ swift test --package-path Packages/SleepCore
 pymobiledevice3 usbmux list
 pymobiledevice3 amfi developer-mode-status
 pymobiledevice3 syslog live
+
+# Compilar el IPA en GitHub (runner xcode-27, ~1-2 min) y descargarlo
+gh workflow run build-ipa.yml                 # opcional: -f xcode=27.1
+gh run watch <run-id> --exit-status
+gh run download <run-id> --dir build\run-<run-id>
+gh run view <run-id> --log-failed             # si falla: errores de xcodebuild
+
+# Copiar el IPA a la carpeta de SideStore en el iPhone; luego en SideStore:
+# Mis apps > + > En mi iPhone > SideStore > el .ipa
+# <TEAMID>: sufijo del bundle ID de SideStore (pymobiledevice3 apps list -t User); no se escribe en el repositorio
+pymobiledevice3 apps push --documents com.SideStore.SideStore.<TEAMID> build\SleepTracker-<ver>-<build>.ipa Documents/SleepTracker-<ver>-<build>.ipa
 ```
 
-Sin verificar todavía (sesión 2 en adelante):
+Con `pymobiledevice3` usa PowerShell: Git Bash convierte las rutas que empiezan por `/` en rutas de Windows. En Git Bash `swift test` falla porque no ve `SDKROOT`.
+
+Sin verificar todavía:
 
 ```powershell
-# Compilar el IPA en GitHub y descargarlo
-gh workflow run build-ipa.yml
-gh run watch
-gh run download --name SleepTracker-ipa
-
 # Informes de cierre
 pymobiledevice3 crash pull .\crashes
 ```
@@ -118,4 +126,12 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
     - Reset adi.pb conservando las cabeceras y cierre forzado de la app.
     - No pulsar nunca "Reset to Defaults" ni revocar certificados. Si un cambio futuro de Apple vuelve a romper el inicio de sesión, empezar por esos dos issues.
   - Primer punto de la Fase 0 (SideStore instala y renueva en iOS 27.2.1) cumplido. Queda por confirmar el límite de carga en 80 %.
-- Próxima sesión: 2 (Fase 0, modelo Opus): workflow de GitHub, XcodeGen, `project.yml` y primer IPA instalado.
+- 2026-12-01, sesión 2 (Fase 0) cerrada:
+  - `project.yml` (XcodeGen; el `.xcodeproj` y `App/Info.plist` se generan en el runner y no se suben), app mínima en `App/SleepTrackerApp.swift` que enlaza `SleepCore`, y workflow `build-ipa.yml` (manual o etiqueta `v*`).
+  - Runner `xcode-27` (macOS 27.0.1, imagen GA desde el 2026-11-23) con Xcode 27.2, SDK iOS 27.2 y Swift 6.4.2. `macos-latest` sigue en Xcode 26.6 (SDK iOS 26.5). XcodeGen 2.49.0 por Homebrew.
+  - Versión mínima de iOS: 26.0 (Liquid Glass disponible; permite volver a `macos-26` si el runner de Xcode 27 falla). `SleepCore` declara la misma.
+  - `CURRENT_PROJECT_VERSION` = número de ejecución del workflow; `MARKETING_VERSION` 0.1.0 en `project.yml`.
+  - Primer IPA (run 46675766997, versión 0.1.0 (1)) instalado con SideStore: la app abre en el iPhone. 2 de 3 apps activas; 1 App ID usado esta semana.
+  - Puerta de la Fase 0 cumplida: la app abre y `swift test` pasa.
+- Pendiente de la Fase 0, fuera del código: renovar una vez Sleep Tracker desde SideStore y confirmar el límite de carga en 80 %.
+- Próxima sesión: 3 (Fase 1, modelo Fable): sesión de audio, AVAudioEngine, clasificador, CSV, grabación completa e interrupciones.
