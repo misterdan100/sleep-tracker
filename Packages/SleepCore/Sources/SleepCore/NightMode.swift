@@ -3,15 +3,21 @@ import Foundation
 /// How the black night screen behaves. Lives in `config.json` under
 /// `nightMode`; every key is optional.
 public struct NightModeConfig: Codable, Equatable, Sendable {
-    /// Press this long on the black screen to show the controls.
-    public var holdSeconds: Double = 2
+    /// Press this long on the black screen to show the controls (a double
+    /// tap and coming back to the app show them too).
+    public var holdSeconds: Double = 1
     /// The controls hide again after this long.
     public var controlsSeconds: Double = 10
     /// Screen brightness while the night screen is up, 0...1.
     public var brightness: Double = 0
+    /// Screen brightness while the controls are shown: at 0 they cannot be
+    /// read in daylight.
+    public var controlsBrightness: Double = 0.3
+    /// Opacity of the controls' text, on black.
+    public var controlsOpacity: Double = 0.8
     /// The optional indicator jumps to a new place this often.
     public var indicatorMoveSeconds: Double = 60
-    /// Opacity of the indicator and of the controls' text, on black.
+    /// Opacity of the optional indicator, on black.
     public var dimOpacity: Double = 0.35
 
     public init() {}
@@ -22,6 +28,9 @@ public struct NightModeConfig: Codable, Equatable, Sendable {
         holdSeconds = try c.decodeIfPresent(Double.self, forKey: .holdSeconds) ?? d.holdSeconds
         controlsSeconds = try c.decodeIfPresent(Double.self, forKey: .controlsSeconds) ?? d.controlsSeconds
         brightness = try c.decodeIfPresent(Double.self, forKey: .brightness) ?? d.brightness
+        controlsBrightness = try c.decodeIfPresent(Double.self, forKey: .controlsBrightness)
+            ?? d.controlsBrightness
+        controlsOpacity = try c.decodeIfPresent(Double.self, forKey: .controlsOpacity) ?? d.controlsOpacity
         indicatorMoveSeconds = try c.decodeIfPresent(Double.self, forKey: .indicatorMoveSeconds)
             ?? d.indicatorMoveSeconds
         dimOpacity = try c.decodeIfPresent(Double.self, forKey: .dimOpacity) ?? d.dimOpacity
@@ -29,9 +38,11 @@ public struct NightModeConfig: Codable, Equatable, Sendable {
 
     public func sanitized() -> NightModeConfig {
         var c = self
-        c.holdSeconds = Self.clamp(holdSeconds, 0.5, 10, fallback: 2)
+        c.holdSeconds = Self.clamp(holdSeconds, 0.5, 10, fallback: 1)
         c.controlsSeconds = Self.clamp(controlsSeconds, 3, 120, fallback: 10)
         c.brightness = Self.clamp(brightness, 0, 1, fallback: 0)
+        c.controlsBrightness = Self.clamp(controlsBrightness, 0, 1, fallback: 0.3)
+        c.controlsOpacity = Self.clamp(controlsOpacity, 0.05, 1, fallback: 0.8)
         c.indicatorMoveSeconds = Self.clamp(indicatorMoveSeconds, 10, 600, fallback: 60)
         c.dimOpacity = Self.clamp(dimOpacity, 0.05, 1, fallback: 0.35)
         return c

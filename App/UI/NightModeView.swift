@@ -4,8 +4,9 @@ import SwiftUI
 import UIKit
 
 /// The night screen: pure black, nothing drawn by default, no glass and no
-/// animation. Taps are ignored; a long press shows dim controls for a few
-/// seconds, each time slightly shifted so they never light the same pixels.
+/// animation. Single taps are ignored; a long press, a double tap or coming
+/// back to the app shows the controls for a few seconds, each time slightly
+/// shifted so they never light the same pixels.
 ///
 /// This view reads only `nightMode`-related values from the model, never
 /// `status`, so the recorder's updates every half second do not redraw it.
@@ -14,8 +15,6 @@ struct NightModeView: View {
     private let model: RecorderModel
 
     @AppStorage(NightSettings.indicatorKey) private var indicator = "none"
-    @State private var controlsVisible = false
-    @State private var reveals = 0
     @State private var seed = UInt64.random(in: 0...UInt64.max)
 
     init(model: RecorderModel) {
@@ -26,9 +25,9 @@ struct NightModeView: View {
         let config = model.nightConfig
         ZStack {
             Color.black
-            if controlsVisible {
-                let shift = BurnInGuard.controlsShift(reveal: reveals, seed: seed)
-                NightControls(model: model, opacity: config.dimOpacity)
+            if model.controlsVisible {
+                let shift = BurnInGuard.controlsShift(reveal: model.controlsReveals, seed: seed)
+                NightControls(model: model, opacity: config.controlsOpacity)
                     .offset(x: shift.dx, y: shift.dy)
             } else if indicator == "dot" || indicator == "clock" {
                 NightIndicator(
@@ -37,16 +36,14 @@ struct NightModeView: View {
         }
         .ignoresSafeArea()
         .contentShape(Rectangle())
-        .onLongPressGesture(minimumDuration: config.holdSeconds, maximumDistance: 40) {
-            reveals += 1
-            controlsVisible = true
-            model.noteControlsShown()
+        .onTapGesture(count: 2) {
+            model.showControls("double tap")
         }
-        .task(id: reveals) {
-            guard reveals > 0 else { return }
-            try? await Task.sleep(for: .seconds(config.controlsSeconds))
-            if !Task.isCancelled {
-                controlsVisible = false
+        .onLongPressGesture(minimumDuration: config.holdSeconds, maximumDistance: 40) {
+            model.showControls("long press")
+        } onPressingChanged: { pressing in
+            if pressing {
+                model.noteTouch()
             }
         }
         // Deprecated from iOS 27.3 in favour of toolbarVisibility(_:for:

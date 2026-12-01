@@ -128,8 +128,9 @@ struct TonightView: View {
             Text("Modo noche")
         } footer: {
             Text(
-                "Pantalla en negro, brillo al mínimo y sin bloqueo automático. Mantén pulsado 2 s para ver la hora "
-                    + "y los controles. Boca abajo, el sensor apaga la pantalla entera; se aplica al entrar.")
+                "Pantalla en negro, brillo al mínimo y sin bloqueo automático. Toca dos veces o mantén pulsado 1 s "
+                    + "para ver la hora y los controles; también aparecen al volver a la app. Boca abajo, "
+                    + "el sensor apaga la pantalla entera; se aplica al entrar.")
         }
     }
 

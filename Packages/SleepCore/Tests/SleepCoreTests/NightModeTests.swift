@@ -15,6 +15,8 @@ import Testing
     #expect(config.nightMode.holdSeconds == 3)
     #expect(config.nightMode.controlsSeconds == 10)
     #expect(config.nightMode.brightness == 0)
+    #expect(config.nightMode.controlsBrightness == 0.3)
+    #expect(config.nightMode.controlsOpacity == 0.8)
 }
 
 @Test func nightModeValuesAreClamped() {
@@ -24,12 +26,19 @@ import Testing
     c.brightness = 4
     c.indicatorMoveSeconds = -1
     c.dimOpacity = .nan
+    c.controlsBrightness = -2
+    c.controlsOpacity = .nan
     let s = c.sanitized()
     #expect(s.holdSeconds == 0.5)
     #expect(s.controlsSeconds == 10)
     #expect(s.brightness == 1)
     #expect(s.indicatorMoveSeconds == 10)
     #expect(s.dimOpacity == 0.35)
+    #expect(s.controlsBrightness == 0)
+    #expect(s.controlsOpacity == 0.8)
+    var unset = NightModeConfig()
+    unset.holdSeconds = .nan
+    #expect(unset.sanitized().holdSeconds == 1)
 }
 
 @Test func nightModeRoundTrips() throws {

@@ -26,6 +26,10 @@ final class RecorderModel {
     /// The black night screen is up.
     private(set) var nightMode = false
     private(set) var nightConfig = NightModeConfig()
+    /// The night screen's controls are shown; they hide on their own.
+    private(set) var controlsVisible = false
+    /// Grows each time the controls appear, so they shift a little each time.
+    private(set) var controlsReveals = 0
 
     @ObservationIgnored private let recorder = NightRecorder.shared
     @ObservationIgnored private let log = SessionLog.shared
@@ -39,6 +43,9 @@ final class RecorderModel {
     @ObservationIgnored private var coveredSeconds = 0.0
     @ObservationIgnored private var coverCount = 0
     @ObservationIgnored private var controlsShown = 0
+    @ObservationIgnored private var hideControlsTask: Task<Void, Never>?
+    @ObservationIgnored private var lastTouchLog: Date?
+    @ObservationIgnored private var lastPhase: ScenePhase = .active
 
     private init() {}
 
@@ -182,9 +189,7 @@ final class RecorderModel {
         coveredSeconds = 0
         coveredSince = nil
         NightScreen.keepAwake(true)
-        if appActive {
-            dimScreen()
-        }
+        applyBrightness()
         proximityWanted = UserDefaults.standard.bool(forKey: NightSettings.proximityKey)
         if proximityWanted {
             proximityOn = NightScreen.monitorProximity(true)
@@ -195,6 +200,9 @@ final class RecorderModel {
     func exitNightMode(reason: String) {
         guard nightMode else { return }
         nightMode = false
+        hideControlsTask?.cancel()
+        hideControlsTask = nil
+        controlsVisible = false
         NightScreen.keepAwake(false)
         if proximityOn {
             noteUncovered()
@@ -209,9 +217,38 @@ final class RecorderModel {
         log.add("nightmode", line)
     }
 
-    func noteControlsShown() {
+    /// Shows the controls for `controlsSeconds`, with the screen bright
+    /// enough to read them. Called by a long press, a double tap, or when the
+    /// app comes back to the front (after an alarm, a call or the app switcher).
+    func showControls(_ why: String) {
+        guard nightMode else { return }
+        controlsReveals += 1
+        controlsVisible = true
         controlsShown += 1
-        log.add("nightmode", "controls shown")
+        log.add("nightmode", "controls shown (\(why))")
+        applyBrightness()
+        hideControlsTask?.cancel()
+        let seconds = nightConfig.controlsSeconds
+        hideControlsTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            self?.hideControls()
+        }
+    }
+
+    private func hideControls() {
+        guard controlsVisible else { return }
+        controlsVisible = false
+        applyBrightness()
+    }
+
+    /// A finger went down on the black screen. Logged at most every 5 s, to
+    /// tell "no touch arrived" from "the gesture was not recognised".
+    func noteTouch() {
+        let now = Date()
+        if let last = lastTouchLog, now.timeIntervalSince(last) < 5 { return }
+        lastTouchLog = now
+        log.add("nightmode", "touch on the night screen")
     }
 
     /// Called by the night screen when the proximity sensor changes.
@@ -235,11 +272,14 @@ final class RecorderModel {
         log.add("nightmode", String(format: "proximity sensor uncovered after %.0f s", seconds))
     }
 
-    private func dimScreen() {
+    /// Night brightness, or the controls' one while they are shown. Only
+    /// with the app in the front: in the background the user's own is back.
+    private func applyBrightness() {
+        guard nightMode, appActive else { return }
         if savedBrightness == nil {
             savedBrightness = NightScreen.brightness
         }
-        NightScreen.setBrightness(nightConfig.brightness)
+        NightScreen.setBrightness(controlsVisible ? nightConfig.controlsBrightness : nightConfig.brightness)
     }
 
     private func restoreScreen() {
@@ -262,12 +302,18 @@ final class RecorderModel {
     // MARK: App phase
 
     func scenePhaseChanged(_ phase: ScenePhase) {
+        defer { lastPhase = phase }
         switch phase {
         case .active:
             appActive = true
             if nightMode {
                 NightScreen.keepAwake(true)
-                dimScreen()
+                if lastPhase != .active {
+                    // Whoever brought the app back is awake and looking.
+                    showControls("app is back")
+                } else {
+                    applyBrightness()
+                }
             }
             recorder.noteAppPhase("active")
         case .inactive:
