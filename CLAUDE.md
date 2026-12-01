@@ -164,9 +164,9 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
     - Clasificador: ventana por defecto de 3 s, permitida de 0,5 a 15 s; 303 clases, y las 9 vigiladas existen con esos nombres.
     - Micrófono del iPhone: fuentes "Bottom", "Front" y "Back"; por defecto queda "Bottom".
   - Observaciones para las reglas (sesión 5): el ruido de fondo de la habitación (unos -64 dBFS) sale casi siempre como `music` y la clase `silence` no pasó de 0,003; el silencio habrá que decidirlo por nivel, no por clase.
-  - Versión 0.1.0 (3) (run 46697226698): reintento del clasificador espaciado e inmediato al volver al frente. Compila sin advertencias y el IPA está en la carpeta de SideStore; **ese cambio no se ha ejecutado en el teléfono**.
+  - Versión 0.1.0 (3) (run 46697226698): reintento del clasificador espaciado e inmediato al volver al frente. Comprobado en el teléfono en la sesión 4.
   - `session-3-audio` fusionada en `main`.
-- Pendiente de la Fase 1, fuera de la sesión 3: grabar un tramo con cada micrófono (selector de la pantalla de prueba) y ver si una alarma en pantalla, sin tocar el teléfono, deja la captura esperando los 20 min.
+- Pendiente de la Fase 1, fuera de la sesión 3: grabar un tramo con cada micrófono (selector de la pantalla de prueba). La alarma con la app en pantalla ya se comprobó en la sesión 4: no deja la captura esperando los 20 min.
 - 2026-12-01, sesión 4 (Fase 1) en curso, rama `session-4-night-mode`:
   - `SleepCore`: configuración del modo noche, protección contra marcas (posición del indicador y desplazamiento de los controles) y textos de las acciones; 37 pruebas pasan en Windows.
   - Capa Apple: pantalla negra (`NightModeView`), brillo, bloqueo automático y proximidad (`NightScreen`), `RecorderModel` compartido con las acciones, y las tres App Intents. Versión 0.1.0 (4) (run 46700556251) compiló a la primera y sin advertencias; IPA instalado.
@@ -177,6 +177,11 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
     - **Fallo:** tras apagar la alarma, el propietario no pudo sacar los controles: la pantalla siguió negra y grabando, y tuvo que cerrar la app desde el selector de apps. El registro no tiene ningún "controls shown", así que la pulsación larga de 2 s nunca se reconoció; con brillo 0 y texto al 35 % tampoco se habrían leído de día. La noche quedó sin "night ended" y `night.json` con los contadores de las 13:39:56.
     - Fondo de la habitación: unos -64 dBFS, clase principal `music` en el 91 % de las filas, igual que en la sesión 3.
   - Silencio redefinido sin el botón de Acción: automatizaciones de Atajos con el modo Sueño (`PLAN.md`, "Modo silencio"); textos de la app actualizados.
-  - Arreglo de los controles en 0.1.0 (5) (run 46738852502, sin advertencias, IPA en la carpeta de SideStore, **sin probar en el teléfono**): aparecen con doble toque, con 1 s de pulsación y siempre que la app vuelve al frente; mientras se ven, el brillo sube a `controlsBrightness` (0,3) y el texto va al 80 % (`controlsOpacity`). Cada toque en la pantalla negra se registra ("touch on the night screen", como mucho cada 5 s).
-  - Puerta pendiente: que el propietario confirme que la pantalla parece apagada, y que las automatizaciones de Sueño inician y terminan una noche.
+  - Arreglo de los controles en 0.1.0 (5) (run 46738852502, sin advertencias, IPA en la carpeta de SideStore, probado): aparecen con doble toque, con 1 s de pulsación y siempre que la app vuelve al frente; mientras se ven, el brillo sube a `controlsBrightness` (0,3) y el texto va al 80 % (`controlsOpacity`). Cada toque en la pantalla negra se registra ("touch on the night screen", como mucho cada 5 s).
+  - Prueba en el iPhone con 0.1.0 (5), noche `2026-12-01_15-41-49` (3 min, boca arriba, iniciada y terminada con los botones de la app): el propietario confirma que todo funciona.
+    - Los tres caminos a los controles funcionan: doble toque, pulsación de 1 s y volver a la app (6 veces en 3 min). "Detener noche" cierra la noche con "ended (user)".
+    - Alarma del Reloj con la app en pantalla y el teléfono desbloqueado: **llega como aviso en la parte de arriba, no a pantalla completa**, y la app sigue activa. La captura se corta; iOS avisa del fin a los 13 s, el primer intento falla con `'!pla'` incluso en primer plano, y el reintento de 5 s la reanuda: 20,5 s sin audio, sin tocar nada.
+    - En la primera prueba (boca abajo, panel apagado por el sensor) la app sí pasó a segundo plano tras la alarma; no está claro si la alarma salió a pantalla completa o si fue un gesto del propietario.
+    - Filas sin clases: solo en los tramos en segundo plano (prueba de volver a la app) y en la interrupción.
+  - Puerta pendiente: que las automatizaciones de Sueño inician y terminan una noche (ninguna noche se ha iniciado todavía desde Atajos).
 - Pendiente para una sesión posterior (no la 4): cerrar al arrancar una noche que quedó abierta por un cierre de la app (hoy queda sin "ended" y con `night.json` desactualizado).
