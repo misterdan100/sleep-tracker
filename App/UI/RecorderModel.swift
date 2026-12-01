@@ -88,6 +88,14 @@ final class RecorderModel {
         if new.phase == .idle, nightMode {
             exitNightMode(reason: old == .starting ? "the night did not start" : "the night ended")
         }
+        if new.phase == .interrupted, nightMode {
+            // An alarm or a call. With the app in front iOS shows it as a
+            // banner, unreadable at brightness 0: light the screen and keep
+            // the controls up until capture is back.
+            showControls("interruption")
+        } else if old == .interrupted, nightMode, controlsVisible {
+            scheduleHideControls()
+        }
     }
 
     // MARK: Starting and stopping
@@ -227,6 +235,10 @@ final class RecorderModel {
         controlsShown += 1
         log.add("nightmode", "controls shown (\(why))")
         applyBrightness()
+        scheduleHideControls()
+    }
+
+    private func scheduleHideControls() {
         hideControlsTask?.cancel()
         let seconds = nightConfig.controlsSeconds
         hideControlsTask = Task { [weak self] in
@@ -236,8 +248,9 @@ final class RecorderModel {
         }
     }
 
+    /// Never while capture is interrupted: an alarm may still be ringing.
     private func hideControls() {
-        guard controlsVisible else { return }
+        guard controlsVisible, status.phase != .interrupted else { return }
         controlsVisible = false
         applyBrightness()
     }

@@ -129,7 +129,8 @@ struct TonightView: View {
         } footer: {
             Text(
                 "Pantalla en negro, brillo al mínimo y sin bloqueo automático. Toca dos veces o mantén pulsado 1 s "
-                    + "para ver la hora y los controles; también aparecen al volver a la app. Boca abajo, "
+                    + "para ver la hora y los controles; también aparecen al volver a la app o si suena una alarma. "
+                    + "Boca abajo, "
                     + "el sensor apaga la pantalla entera; se aplica al entrar.")
         }
     }
