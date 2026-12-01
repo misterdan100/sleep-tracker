@@ -40,6 +40,7 @@ El plan completo, con la investigación y las fuentes, está en `PLAN.md`. Léel
 - La versión 1 no muestra etapas del sueño.
 - **Repositorio:** público, `misterdan100/sleep-tracker` (compilación en el runner gratis e ilimitada). Ningún dato de noches se sube al repositorio.
 - **Bundle ID:** `com.misterdan100.sleeptracker`. Fijo para siempre (regla 5).
+- **Firma:** con el Apple ID principal del propietario (decidido el 2026-12-01, aceptando el riesgo de bloqueo que menciona la FAQ de SideStore). Nunca se escribe en el repositorio.
 - Autor de los commits: "Mister" con el email noreply de GitHub (configurado solo en este repositorio).
 - `SleepCore`: `swift-tools-version:6.0`, pruebas con Swift Testing (`import Testing`).
 
@@ -95,7 +96,6 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
 
 ## Decisiones abiertas
 
-- Apple ID principal o uno secundario para firmar.
 - Modo avión dentro del atajo "Dormir", o solo modo de concentración.
 - Cuántas noches de audio completo conservar en el teléfono.
 - Boca arriba o boca abajo como modo habitual (se decide tras las dos noches de la Fase 1).
