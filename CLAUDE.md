@@ -30,9 +30,10 @@ El plan completo, con la investigación y las fuentes, está en `PLAN.md`. Léel
 ## Decisiones ya tomadas
 
 - Swift nativo: SwiftUI, AVAudioEngine y el clasificador integrado de SoundAnalysis (`SNClassifySoundRequest`, versión 1).
-- **Modo noche:** la app se queda en primer plano con la pantalla en negro puro, brillo a 0 y sin bloqueo automático. Por defecto no enciende ningún píxel. Si hay indicador opcional, es tenue y cambia de posición cada minuto. El modo boca abajo con sensor de proximidad se prueba en la Fase 1.
+- **Modo noche:** la app se queda en primer plano con la pantalla en negro puro, brillo a 0 y sin bloqueo automático. Por defecto no enciende ningún píxel. Si hay indicador opcional, es tenue y cambia de posición cada minuto. El modo boca abajo con sensor de proximidad se prueba en la Fase 1. Tiempos y brillo en la clave `nightMode` de `config.json`; la lógica de posiciones y textos está en `SleepCore/NightMode.swift` y `SessionText.swift`.
+- **App Intents (iOS 26+):** `supportedModes` en lugar de `openAppWhenRun` (obsoleto). "Iniciar noche" es `.foreground(.immediate)` y no muestra diálogo para no encender la pantalla; las otras dos son `.background`. `statusBarHidden` queda obsoleto en iOS 27.3 (sustituto `.toolbarVisibility(_, for: .statusBar)`); con el SDK 27.2 no avisa.
 - La sesión de audio se activa **solo con la app en primer plano**. Categoría `.record`, modo `.measurement`. Se mantiene `UIBackgroundModes: audio` como respaldo por si el teléfono se bloquea.
-- **Modo silencio:** la app no puede activar el modo de concentración. Expone tres App Intents (Iniciar noche, Terminar noche, Estado de la sesión) para un atajo "Dormir" asignado al botón de Acción. La app no emite sonidos ni vibraciones durante la sesión.
+- **Modo silencio:** la app no puede activar el modo de concentración. El propietario activa Sueño en el Centro de control, y dos automatizaciones personales de Atajos (al activarse y al desactivarse Sueño, "Ejecutar inmediatamente") llaman a "Iniciar noche" y "Terminar noche". **El botón de Acción no se usa**: el propietario lo tiene ocupado (2026-12-01). La app expone tres App Intents (Iniciar noche, Terminar noche, Estado de la sesión) y no emite sonidos ni vibraciones durante la sesión.
 - **Datos en archivos, sin base de datos.** Una carpeta por noche en `Documents/nights/<fecha_hora>/`: `windows.csv`, `events.json`, `night.json`, `clips/` y el audio completo en AAC mono. Umbrales en `config.json`, editable sin recompilar.
 - **Captura (sesión 3).** Detalle en los comentarios de `SleepCore/Config.swift` y `App/Audio/NightRecorder.swift`:
   - Ventana de 1 s con solapamiento 0,5: una fila de `windows.csv` cada 0,5 s con nivel (dBFS), las 5 clases mejores y la confianza de las clases vigiladas (`w_snoring`, `w_breathing`, ...).
@@ -64,10 +65,11 @@ sleep_tracker/
     SleepTrackerApp.swift
     Audio/      AudioSession, CaptureEngine, SoundClassifier, AudioFileWriter, DeviceProbe, NightRecorder
     Storage/    NightStore, SessionLog; previsto: ClipExtractor
-    UI/         RecorderModel, TonightView; previsto: NightModeView, NightReportView, HistoryView, LogView
-    Intents/    previsto: StartNightIntent, StopNightIntent, NightStatusIntent
+    UI/         RootView, RecorderModel, TonightView, NightModeView, NightScreen; previsto: NightReportView, HistoryView, LogView
+    Intents/    StartNightIntent, StopNightIntent, NightStatusIntent, SleepShortcuts
   Packages/SleepCore/              Foundation pura: swift test en Windows
-    Sources/SleepCore/   Window, WindowCSV, WindowAssembler, LevelAccumulator, TimeFormat, Config, NightInfo
+    Sources/SleepCore/   Window, WindowCSV, WindowAssembler, LevelAccumulator, TimeFormat, Config, NightInfo,
+                         NightMode, SessionText
                          previsto: Event, EventAggregator, Rules, NightSummary
     Tests/SleepCoreTests/
   tools/                           scripts de Python para graficar y calibrar
@@ -120,7 +122,7 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
 
 ## Decisiones abiertas
 
-- Modo avión dentro del atajo "Dormir", o solo modo de concentración.
+- Modo avión dentro de la automatización de Sueño, o solo modo de concentración.
 - Cuántas noches de audio completo conservar en el teléfono.
 - Boca arriba o boca abajo como modo habitual (se decide tras las dos noches de la Fase 1).
 
@@ -165,4 +167,15 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
   - Versión 0.1.0 (3) (run 46697226698): reintento del clasificador espaciado e inmediato al volver al frente. Compila sin advertencias y el IPA está en la carpeta de SideStore; **ese cambio no se ha ejecutado en el teléfono**.
   - `session-3-audio` fusionada en `main`.
 - Pendiente de la Fase 1, fuera de la sesión 3: grabar un tramo con cada micrófono (selector de la pantalla de prueba) y ver si una alarma en pantalla, sin tocar el teléfono, deja la captura esperando los 20 min.
-- Próxima sesión: la 4 (modo noche y App Intents, modelo Opus).
+- 2026-12-01, sesión 4 (Fase 1) en curso, rama `session-4-night-mode`:
+  - `SleepCore`: configuración del modo noche, protección contra marcas (posición del indicador y desplazamiento de los controles) y textos de las acciones; 37 pruebas pasan en Windows.
+  - Capa Apple: pantalla negra (`NightModeView`), brillo, bloqueo automático y proximidad (`NightScreen`), `RecorderModel` compartido con las acciones, y las tres App Intents. Versión 0.1.0 (4) (run 46700556251) compiló a la primera y sin advertencias; IPA instalado.
+  - Prueba en el iPhone con 0.1.0 (4), noche `2026-12-01_12-54-51`, iniciada con el botón de la app, boca abajo con proximidad:
+    - 44 min 45 s en modo noche, 44 min 38 s con el sensor tapado: **0 filas sin clases y ningún hueco**. El clasificador aguanta con la pantalla negra y el panel apagado.
+    - Interrupción a los 44 min 45 s (motivo 0): iOS avisó del fin, pero reactivar la sesión falló con `'!pla'` (561015905) en segundo plano; se reanudó al volver al frente, 18,9 s sin audio.
+    - Reintento inmediato del clasificador al volver al frente (cambio de la versión 3): comprobado, las clases vuelven en 1 s.
+    - El registro termina a las 13:40:55 con la app pasando a segundo plano, sin "night ended" y sin informe de cierre ni de jetsam: la app se cerró sin terminar la noche (por confirmar si se cerró a mano). `night.json` quedó con los contadores de las 13:39:56.
+    - Fondo de la habitación: unos -64 dBFS, clase principal `music` en el 91 % de las filas, igual que en la sesión 3.
+  - Silencio redefinido sin el botón de Acción: automatizaciones de Atajos con el modo Sueño (`PLAN.md`, "Modo silencio"); textos de la app actualizados, **sin compilar todavía**.
+  - Puerta pendiente: que el propietario confirme que la pantalla parece apagada, y que las automatizaciones de Sueño inician y terminan una noche.
+- Pendiente para una sesión posterior (no la 4): cerrar al arrancar una noche que quedó abierta por un cierre de la app (hoy queda sin "ended" y con `night.json` desactualizado).

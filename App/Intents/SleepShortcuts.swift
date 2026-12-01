@@ -1,7 +1,7 @@
 import AppIntents
 
-/// The actions as App Shortcuts: available in Shortcuts, Siri and the Action
-/// button without any setup. Every phrase must name the app once.
+/// The actions as App Shortcuts: available in Shortcuts, its automations and
+/// Siri without any setup. Every phrase must name the app once.
 struct SleepShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(

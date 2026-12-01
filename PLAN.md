@@ -18,7 +18,7 @@ La app es viable como herramienta personal: un iPhone puede escuchar toda la noc
 | Etapas del sueño | Baja | Solo una estimación gruesa tranquilo / inquieto / despierto |
 | Apnea | No diagnosticable | Marcar patrones ronquido → silencio → jadeo y guardar el clip para llevarlo a un médico |
 
-**Ruta recomendada:** app nativa en Swift para un iPhone 15 Pro Max de pruebas (no personal) con iOS 27.2.1 (SwiftUI, AVAudioEngine y SoundAnalysis). De noche se queda abierta con la pantalla en negro puro, y un atajo en el botón de Acción silencia el teléfono e inicia el registro. Se compila en GitHub Actions como IPA sin firmar y se instala con iloader y SideStore usando un Apple ID gratuito.
+**Ruta recomendada:** app nativa en Swift para un iPhone 15 Pro Max de pruebas (no personal) con iOS 27.2.1 (SwiftUI, AVAudioEngine y SoundAnalysis). De noche se queda abierta con la pantalla en negro puro, y al activar el modo Sueño una automatización de Atajos inicia el registro. Se compila en GitHub Actions como IPA sin firmar y se instala con iloader y SideStore usando un Apple ID gratuito.
 
 **Una corrección a la premisa:** estas apps sí gastan batería. Sleep Cycle declara cerca de 30 % por noche y, igual que Pillow, recomienda dejar el teléfono conectado al cargador. El plan asume el iPhone enchufado.
 
@@ -256,29 +256,37 @@ La app permanece abierta toda la noche con la pantalla en negro puro y, por defe
 
 ## Modo silencio
 
-iOS no permite que una app active por sí sola el No molestar. Lo que sí se puede es que un solo gesto haga las dos cosas, silenciar el teléfono e iniciar la noche: un atajo asignado al botón de Acción.
+iOS no permite que una app active por sí sola el No molestar. Lo que sí se puede es que un solo gesto haga las dos cosas, silenciar el teléfono e iniciar la noche: activar el modo Sueño a mano, y que una automatización personal de Atajos inicie la noche al detectarlo. El botón de Acción no se usa porque el propietario lo tiene asignado a otras cosas (decidido el 2026-12-01).
 
 **Tres capas de silencio**
 
 | Capa | Qué calla | Quién la activa |
 | --- | --- | --- |
 | 1. La sesión de grabación | Sonidos del sistema y vibraciones que la app podría disparar; iOS los [desactiva por defecto al grabar](https://developer.apple.com/forums/thread/672371). La guía de audio de Apple indica además que, con una sesión de grabación activa, [no suenan los avisos de mensajes entrantes](https://developer.apple.com/Library/ios/documentation/Audio/Conceptual/AudioSessionProgrammingGuide/ConfiguringanAudioSession/ConfiguringanAudioSession.html) | La app, sola, al iniciar la noche |
-| 2. Modo de concentración | Notificaciones, llamadas y el encendido de pantalla que provocan | El atajo, con la acción de establecer el modo de concentración |
-| 3. Modo avión (opcional) | Todo lo que llega por red | El mismo atajo, si lo quieres; la app no necesita conexión de noche |
+| 2. Modo de concentración Sueño | Notificaciones, llamadas y el encendido de pantalla que provocan | Tú, desde el Centro de control, con el teléfono desbloqueado |
+| 3. Modo avión (opcional) | Todo lo que llega por red | La automatización, si lo quieres; la app no necesita conexión de noche |
 
-**El atajo "Dormir"**
+**Cómo se inicia y se termina la noche**
 
-1. Activa el modo de concentración hasta que se desactive.
-2. Opcional: activa el modo avión.
-3. Ejecuta la acción "Iniciar noche" que expone la app. Esa acción abre la app, activa la sesión de audio en primer plano y pasa a pantalla negra.
+| Ruta | Gesto | Qué pasa |
+| --- | --- | --- |
+| Principal | Activar Sueño en el Centro de control | La automatización "Al activar Sueño" ejecuta "Iniciar noche": la app se abre, empieza a grabar y pasa a pantalla negra |
+| Manual | Botón "Iniciar noche" de la app | Igual, pero el modo Sueño lo activas tú aparte, antes o después |
+| Por voz | "Iniciar noche en Sleep Tracker" a Siri | Igual que la manual |
+| Final | Desactivar Sueño, o "Detener noche" en la app | La automatización "Al desactivar Sueño" ejecuta "Terminar noche" y muestra el resumen |
 
-Se asigna en Ajustes > Botón de acción > Atajo, disponible en el [iPhone 15 Pro y posteriores](https://support.apple.com/guide/shortcuts/apdfea15680b/ios). Un segundo atajo, "Despertar", ejecuta "Terminar noche" y desactiva el modo de concentración.
+**Las dos automatizaciones, una vez** (Atajos > Automatización > Nueva automatización > Modo de concentración > Sueño)
+
+1. "Al activarse", con "Ejecutar inmediatamente": opcionalmente "Activar modo avión", y después "Iniciar noche".
+2. "Al desactivarse", con "Ejecutar inmediatamente": "Terminar noche".
+
+Si usas el horario de sueño de Salud, Sueño se activa solo a la hora de acostarte, quizá con el teléfono bloqueado. "Iniciar noche" necesita abrir la app, y está por ver si iOS lo permite con el teléfono bloqueado o pide desbloquear. Mientras no se compruebe, lo seguro es activar Sueño a mano con el teléfono desbloqueado. Con el horario, la segunda automatización también termina la noche sola a la hora de despertar.
 
 **Lo que aporta la app**
 
-- Tres acciones para Atajos mediante App Intents: Iniciar noche, Terminar noche y Estado de la sesión.
+- Tres acciones para Atajos mediante App Intents: Iniciar noche, Terminar noche y Estado de la sesión. Sirven a las automatizaciones, a Siri y a cualquier atajo propio.
 - Categoría de audio `record`, nunca `playAndRecord`, y ningún sonido ni vibración propios durante la sesión.
-- Un interruptor "Modo silencio" en la pantalla Esta noche. Al activarlo, la app muestra los pasos pendientes (atajo instalado, modo de concentración configurado) y recuerda usarlos si inicias la noche a mano.
+- En la pantalla Esta noche, una sección "Silencio" que explica las dos automatizaciones y recuerda activar Sueño si inicias la noche con el botón.
 
 **Configurar el modo de concentración, una vez**
 
@@ -293,17 +301,22 @@ Se asigna en Ajustes > Botón de acción > Atajo, disponible en el [iPhone 15 Pr
 
 Esta última lista es conocimiento general de iOS, no algo que haya verificado en iOS 27.2.1. La Fase 1 incluye una prueba: enviarte una notificación y una llamada con el modo activo y comprobar que no suenan, no vibran y no encienden la pantalla.
 
-**Alternativa descartada:** una automatización de Atajos que active el modo de concentración [cada vez que se abre la app](https://support.apple.com/en-gu/guide/shortcuts/apde31e9638b/ios). Silenciaría el teléfono también cuando solo entras a ver un informe.
+**Alternativas descartadas**
+
+- El botón de Acción, que era la ruta original: el propietario lo usa para otras acciones.
+- Una automatización de Atajos que active el modo de concentración [cada vez que se abre la app](https://support.apple.com/en-gu/guide/shortcuts/apde31e9638b/ios). Silenciaría el teléfono también cuando solo entras a ver un informe.
+- Un control propio en el Centro de control o en la pantalla bloqueada: necesita una extensión de widget, que gasta un App ID más con la firma gratuita y compila aparte. Queda como mejora posible si la automatización falla.
+- Toque posterior (Accesibilidad > Tocar): se dispara sin querer al dejar el teléfono en la mesa.
 
 ## iPhone 15 Pro Max e iOS 27.2.1
 
-El hardware aporta cuatro cosas útiles: el botón de Acción, la pantalla OLED, los cuatro micrófonos y el límite de carga. iOS 27 no anuncia nada nuevo para clasificar sonido o medir sueño, y sí trae un riesgo para la instalación con SideStore.
+El hardware aporta tres cosas útiles: la pantalla OLED, los cuatro micrófonos y el límite de carga. iOS 27 no anuncia nada nuevo para clasificar sonido o medir sueño, y sí trae un riesgo para la instalación con SideStore.
 
 **Hardware**
 
 | Recurso | Uso en la app | Estado |
 | --- | --- | --- |
-| Botón de Acción | Un toque ejecuta el atajo "Dormir": silencio e inicio de la noche | Función documentada por Apple |
+| Botón de Acción | No se usa: el propietario lo tiene asignado a otras cosas | Descartado el 2026-12-01 |
 | Pantalla OLED | Modo noche en negro puro | Diseñado; consumo por medir |
 | Sensor de proximidad | Apagado total del panel con el teléfono boca abajo | Por probar durante una noche |
 | [Cuatro micrófonos](https://geekschalk.com/?p=3845): dos abajo, uno delante y uno detrás | iOS los expone como [fuentes de entrada seleccionables](https://developer.apple.com/library/ios/qa/qa1799/_index.html). La Fase 1 graba un tramo con cada una y se queda con la que mejor capte desde la mesa de noche | Por probar |
@@ -424,7 +437,7 @@ Objetivo: comprobar que el modo noche (app abierta, pantalla negra) registra y c
 - [ ] CSV con una fila por ventana: hora, dB y las 5 clases con mayor confianza
 - [ ] En paralelo, grabar la noche completa en AAC mono de baja tasa
 - [ ] Registrar interrupciones, errores del analizador, pasos entre primer y segundo plano, y batería y estado térmico al inicio y al final
-- [ ] Acciones de Atajos "Iniciar noche" y "Terminar noche"; atajo "Dormir" en el botón de Acción
+- [ ] Acciones de Atajos "Iniciar noche" y "Terminar noche"; automatizaciones al activar y desactivar el modo Sueño
 - [ ] Prueba de silencio antes de dormir: una notificación y una llamada con el modo activo
 - [ ] Noche 1: boca arriba, pantalla negra, con cargador
 - [ ] Noche 2: boca abajo, con el sensor de proximidad activado
@@ -439,7 +452,7 @@ Puerta y decisión:
 | El teléfono se calienta o la batería baja aun enchufado | Usar boca abajo; si persiste, volver al modo bloqueado con las opciones A, B o C |
 | El clasificador falla incluso con la app abierta | Opción C: YAMNet |
 | La grabación misma se corta | Revisar el syslog con pymobiledevice3 antes de seguir |
-| Algo suena, vibra o enciende la pantalla | Ajustar el modo de concentración o añadir el modo avión al atajo |
+| Algo suena, vibra o enciende la pantalla | Ajustar el modo de concentración o añadir el modo avión a la automatización |
 
 ### Fase 2: motor de eventos
 
@@ -495,7 +508,7 @@ La versión 1 se reparte en 12 sesiones, una por entregable. El calendario lo ma
 | 1 | 0 | Revisar el PC, crear repositorio y estructura, `SleepCore` vacío con `swift test` | Opus |
 | 2 | 0 | Workflow de GitHub, XcodeGen y primer IPA instalado en el iPhone | Opus; Fable si fallan 2 o 3 compilaciones seguidas |
 | 3 | 1 | Sesión de audio, AVAudioEngine, clasificador, CSV, grabación completa e interrupciones | Fable |
-| 4 | 1 | Modo noche (negro, brillo, proximidad) y App Intents para el atajo | Opus |
+| 4 | 1 | Modo noche (negro, brillo, proximidad) y App Intents para las automatizaciones | Opus |
 | 5 | 1 | Diagnóstico con los registros de las dos noches y correcciones | Fable |
 | 6 | 2 | Diseño del motor de eventos: reglas, histéresis y patrón de posible pausa | Fable |
 | 7 | 2 | Pruebas unitarias con los CSV reales y scripts de Python para graficar | Opus |
@@ -588,7 +601,7 @@ Hay dos riesgos principales: que SideStore no instale en iOS 27.2.1 y que el mod
 **Decisiones que necesito de ti**
 
 - [ ] Tras las dos noches de prueba: ¿boca arriba (con el punto naranja tenue) o boca abajo como modo habitual?
-- [ ] ¿Modo avión dentro del atajo "Dormir", o solo modo de concentración?
+- [ ] ¿Modo avión dentro de la automatización de Sueño, o solo modo de concentración?
 - [ ] ¿Qué contactos pueden sonar de noche, si alguno?
 - [ ] ¿Duermes solo o acompañado? Cambia cuánto pesan los falsos positivos
 - [ ] ¿Tienes Apple Watch u otro reloj con sensor de pulso?

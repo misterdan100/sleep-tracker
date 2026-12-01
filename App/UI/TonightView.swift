@@ -135,15 +135,17 @@ struct TonightView: View {
 
     private var shortcutsSection: some View {
         Section {
-            Text("En Atajos están las acciones Iniciar noche, Terminar noche y Estado de la sesión.")
+            Text(
+                "Activa el modo Sueño en el Centro de control. Si inicias la noche con el botón, "
+                    + "actívalo también: la app no puede hacerlo por ti.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         } header: {
-            Text("Atajos")
+            Text("Silencio")
         } footer: {
             Text(
-                "Atajo \"Dormir\": activar el modo de concentración y después Iniciar noche. "
-                    + "Asígnalo en Ajustes > Botón de acción > Atajo.")
+                "En Atajos > Automatización, crea dos con el modo Sueño y \"Ejecutar inmediatamente\": "
+                    + "al activarse, Iniciar noche; al desactivarse, Terminar noche.")
         }
     }
 
