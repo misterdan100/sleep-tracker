@@ -33,7 +33,14 @@ El plan completo, con la investigación y las fuentes, está en `PLAN.md`. Léel
 - **Modo noche:** la app se queda en primer plano con la pantalla en negro puro, brillo a 0 y sin bloqueo automático. Por defecto no enciende ningún píxel. Si hay indicador opcional, es tenue y cambia de posición cada minuto. El modo boca abajo con sensor de proximidad se prueba en la Fase 1.
 - La sesión de audio se activa **solo con la app en primer plano**. Categoría `.record`, modo `.measurement`. Se mantiene `UIBackgroundModes: audio` como respaldo por si el teléfono se bloquea.
 - **Modo silencio:** la app no puede activar el modo de concentración. Expone tres App Intents (Iniciar noche, Terminar noche, Estado de la sesión) para un atajo "Dormir" asignado al botón de Acción. La app no emite sonidos ni vibraciones durante la sesión.
-- **Datos en archivos, sin base de datos.** Una carpeta por noche: `windows.csv`, `events.json`, `night.json`, `clips/` y el audio completo en AAC mono. Umbrales en `config.json`, editable sin recompilar.
+- **Datos en archivos, sin base de datos.** Una carpeta por noche en `Documents/nights/<fecha_hora>/`: `windows.csv`, `events.json`, `night.json`, `clips/` y el audio completo en AAC mono. Umbrales en `config.json`, editable sin recompilar.
+- **Captura (sesión 3).** Detalle en los comentarios de `SleepCore/Config.swift` y `App/Audio/NightRecorder.swift`:
+  - Ventana de 1 s con solapamiento 0,5: una fila de `windows.csv` cada 0,5 s con nivel (dBFS), las 5 clases mejores y la confianza de las clases vigiladas (`w_snoring`, `w_breathing`, ...).
+  - Si el clasificador calla, se escriben filas solo con nivel: fila sin clases = falló el clasificador; hueco de filas = falló la captura.
+  - Audio completo en trozos de 10 min (`audio/part-0001.m4a`, índice en `audio/segments.csv`): un `.m4a` sin cerrar no se puede leer, así un cierre inesperado pierde un trozo como mucho.
+  - `session.log` por noche y `Documents/app.log` global; las mismas líneas salen por syslog (subsistema `com.misterdan100.sleeptracker`).
+  - `Documents/config.json` es opcional y puede traer solo las claves a cambiar; `config.example.json` se regenera en cada arranque con los valores por defecto.
+  - Tras una interrupción (llamada, alarma) la captura se reanuda cuando iOS avisa del fin o la app vuelve al frente; a ciegas solo se reintenta a los 20 min, para no competir con una alarma que sigue sonando.
 - `SoundClassifier` es un **protocolo** con una implementación (Apple). Cada fila de `windows.csv` lleva una columna `engine`. Esto prepara el interruptor de YAMNet de una actualización posterior.
 - Los tipos de evento viven en `SleepCore` y no dependen de las etiquetas de ningún modelo.
 - **Diseño:** Liquid Glass mediante componentes estándar de SwiftUI; tema oscuro fijo con fondo negro puro; vidrio solo en la capa de controles; ningún vidrio en el modo noche. Colores por evento: ronquido naranja, habla azul, tos amarillo, movimiento gris, posible pausa rojo. Cada evento tiene además símbolo y nombre.
@@ -54,12 +61,13 @@ sleep_tracker/
   .github/workflows/build-ipa.yml
   App/                             solo compila en el runner macOS
     SleepTrackerApp.swift
-    Audio/      AudioSession, CaptureEngine, LevelMeter, SoundClassifier, NightRecorder
-    Storage/    NightStore, ClipExtractor
-    UI/         TonightView, NightModeView, NightReportView, HistoryView, LogView
-    Intents/    StartNightIntent, StopNightIntent, NightStatusIntent
+    Audio/      AudioSession, CaptureEngine, SoundClassifier, AudioFileWriter, DeviceProbe, NightRecorder
+    Storage/    NightStore, SessionLog; previsto: ClipExtractor
+    UI/         RecorderModel, TonightView; previsto: NightModeView, NightReportView, HistoryView, LogView
+    Intents/    previsto: StartNightIntent, StopNightIntent, NightStatusIntent
   Packages/SleepCore/              Foundation pura: swift test en Windows
-    Sources/SleepCore/   Window, Event, EventAggregator, Rules, NightSummary, Config
+    Sources/SleepCore/   Window, WindowCSV, WindowAssembler, LevelAccumulator, TimeFormat, Config, NightInfo
+                         previsto: Event, EventAggregator, Rules, NightSummary
     Tests/SleepCoreTests/
   tools/                           scripts de Python para graficar y calibrar
 ```
@@ -71,7 +79,8 @@ Herramientas en el PC (verificadas el 2026-11-30): git 2.55, gh 2.96 (cuenta `mi
 Verificado:
 
 ```powershell
-# Pruebas de la lógica en Windows (pasa; una terminal abierta antes de instalar Swift no ve SDKROOT: abrir una nueva)
+# Pruebas de la lógica en Windows (pasa). Si falla con "could not find CLI tool `link`", la terminal no ve SDKROOT:
+# $env:SDKROOT = [Environment]::GetEnvironmentVariable('SDKROOT','User')
 swift test --package-path Packages/SleepCore
 
 # iPhone por USB (emparejado y de confianza; Modo Desarrollador activo)
@@ -80,7 +89,7 @@ pymobiledevice3 amfi developer-mode-status
 pymobiledevice3 syslog live
 
 # Compilar el IPA en GitHub (runner xcode-27, ~1-2 min) y descargarlo
-gh workflow run build-ipa.yml                 # opcional: -f xcode=27.1
+gh workflow run build-ipa.yml                 # opcional: -f xcode=27.1, --ref <rama>
 gh run watch <run-id> --exit-status
 gh run download <run-id> --dir build\run-<run-id>
 gh run view <run-id> --log-failed             # si falla: errores de xcodebuild
@@ -135,4 +144,11 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
   - Puerta de la Fase 0 cumplida: la app abre y `swift test` pasa.
   - Sleep Tracker renovado una vez desde SideStore y sigue abriendo (2026-12-01).
 - Pendiente de la Fase 0, fuera del código: confirmar el límite de carga en 80 %.
-- Próxima sesión: 3 (Fase 1, modelo Fable): sesión de audio, AVAudioEngine, clasificador, CSV, grabación completa e interrupciones.
+- 2026-12-01, sesión 3 (Fase 1), en curso:
+  - Código en la rama `session-3-audio`; se fusiona en `main` cuando pase la prueba corta en el iPhone.
+  - `SleepCore`: filas de ventana, CSV, niveles, ensamblador, configuración y `night.json`; 22 pruebas pasan en Windows.
+  - Capa Apple: sesión de audio, motor con tap, clasificador (protocolo + Apple v1), audio por trozos, grabador con interrupciones y pantalla de prueba. Compiló a la primera y sin advertencias (run 46683263161, versión 0.1.0 (2)).
+  - IPA copiado a la carpeta de SideStore (`SleepTracker-0.1.0-2.ipa`). Falta instalarlo y hacer la prueba corta: primer plano, teléfono bloqueado y una interrupción.
+  - Sin verificar: descargar la carpeta de la noche con `pymobiledevice3 apps pull --documents`.
+  - Nada del código de audio se ha ejecutado todavía en el teléfono.
+- Próxima sesión: cerrar la 3 con la prueba corta; después la 4 (modo noche y App Intents, modelo Opus).
