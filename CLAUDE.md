@@ -133,5 +133,6 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
   - `CURRENT_PROJECT_VERSION` = número de ejecución del workflow; `MARKETING_VERSION` 0.1.0 en `project.yml`.
   - Primer IPA (run 46675766997, versión 0.1.0 (1)) instalado con SideStore: la app abre en el iPhone. 2 de 3 apps activas; 1 App ID usado esta semana.
   - Puerta de la Fase 0 cumplida: la app abre y `swift test` pasa.
-- Pendiente de la Fase 0, fuera del código: renovar una vez Sleep Tracker desde SideStore y confirmar el límite de carga en 80 %.
+  - Sleep Tracker renovado una vez desde SideStore y sigue abriendo (2026-12-01).
+- Pendiente de la Fase 0, fuera del código: confirmar el límite de carga en 80 %.
 - Próxima sesión: 3 (Fase 1, modelo Fable): sesión de audio, AVAudioEngine, clasificador, CSV, grabación completa e interrupciones.
