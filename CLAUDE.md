@@ -112,5 +112,10 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
   - Activar el Modo Desarrollador de Windows.
   - Actualizar iTunes a 12.13.12.3 (la ventana de administrador se canceló).
   - iPhone comprobado por USB: emparejado y de confianza, Modo Desarrollador activo, LocalDevVPN instalada, syslog funciona.
-  - 2026-12-01: SideStore 0.7.0-20260911.328 instalado y firmado con iloader 2.4.3 (1 app activa de 3). El inicio de sesión dentro de SideStore falla con "ADI native error -45063" (cambio de Apple del 2026-11-20, issues SideStore #1745 y #1765), así que aún no renueva. Arreglo comunitario en curso: anisette remoto, Client Info con `Mac OS X;` y reinicio de adi.pb. Bloquea la sesión 2 hasta que renueve.
+  - 2026-12-01: SideStore 0.7.0-20260911.328 instalado con iloader 2.4.3 (1 app activa de 3). **Inicia sesión y renueva** tras aplicar el arreglo comunitario al error "ADI native error -45063" (cambio de Apple del 2026-11-20, issues SideStore #1745 y #1765):
+    - On-Device Anisette desactivado, servidor de anisette remoto y rotación automática apagada.
+    - Fetch y "Save as Overrides" en Anisette Client Configuration, con Client Info `<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>`.
+    - Reset adi.pb conservando las cabeceras y cierre forzado de la app.
+    - No pulsar nunca "Reset to Defaults" ni revocar certificados. Si un cambio futuro de Apple vuelve a romper el inicio de sesión, empezar por esos dos issues.
+  - Primer punto de la Fase 0 (SideStore instala y renueva en iOS 27.2.1) cumplido. Queda por confirmar el límite de carga en 80 %.
 - Próxima sesión: 2 (Fase 0, modelo Opus): workflow de GitHub, XcodeGen, `project.yml` y primer IPA instalado.
