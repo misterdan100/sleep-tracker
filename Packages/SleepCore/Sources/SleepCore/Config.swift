@@ -5,14 +5,17 @@ import Foundation
 /// missing keys keep their defaults.
 public struct Config: Codable, Equatable, Sendable {
     public var capture: CaptureConfig
+    public var nightMode: NightModeConfig
 
-    public init(capture: CaptureConfig = CaptureConfig()) {
+    public init(capture: CaptureConfig = CaptureConfig(), nightMode: NightModeConfig = NightModeConfig()) {
         self.capture = capture
+        self.nightMode = nightMode
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         capture = try container.decodeIfPresent(CaptureConfig.self, forKey: .capture) ?? CaptureConfig()
+        nightMode = try container.decodeIfPresent(NightModeConfig.self, forKey: .nightMode) ?? NightModeConfig()
     }
 
     public static func decode(_ data: Data) throws -> Config {

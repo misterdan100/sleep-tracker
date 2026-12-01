@@ -2,11 +2,11 @@ import SwiftUI
 
 @main
 struct SleepTrackerApp: App {
-    @State private var model = RecorderModel()
+    private let model = RecorderModel.shared
 
     var body: some Scene {
         WindowGroup {
-            TonightView(model: model)
+            RootView(model: model)
                 .preferredColorScheme(.dark)
         }
     }

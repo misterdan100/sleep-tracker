@@ -1,13 +1,16 @@
 import SleepCore
 import SwiftUI
 
-/// Phase 1 test screen: starts and stops a night and shows what the recorder
-/// is doing. The real "Esta noche" design and the night mode come later.
+/// Phase 1 test screen: starts and stops a night, sets up the night screen
+/// and shows what the recorder is doing. The real "Esta noche" design comes
+/// later.
 struct TonightView: View {
     private let model: RecorderModel
 
-    @AppStorage("micDataSource") private var micSource = "auto"
-    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(NightSettings.micKey) private var micSource = "auto"
+    @AppStorage(NightSettings.nightScreenOnStartKey) private var nightScreenOnStart = true
+    @AppStorage(NightSettings.proximityKey) private var faceDown = false
+    @AppStorage(NightSettings.indicatorKey) private var indicator = "none"
 
     init(model: RecorderModel) {
         self.model = model
@@ -22,7 +25,9 @@ struct TonightView: View {
                 if model.isNightOpen {
                     levelSection
                 }
+                nightScreenSection
                 microphoneSection
+                shortcutsSection
                 logSection
                 Section {
                     Text("Versión \(DeviceInfo.appVersion) (\(DeviceInfo.appBuild)) · SleepCore \(SleepCore.version)")
@@ -36,12 +41,6 @@ struct TonightView: View {
             .safeAreaInset(edge: .bottom) {
                 actionButton
             }
-        }
-        .task {
-            model.activate()
-        }
-        .onChange(of: scenePhase) { _, newPhase in
-            model.scenePhaseChanged(newPhase)
         }
     }
 
@@ -109,6 +108,45 @@ struct TonightView: View {
         }
     }
 
+    private var nightScreenSection: some View {
+        Section {
+            if model.isNightOpen {
+                Button {
+                    model.enterNightMode()
+                } label: {
+                    Label("Pasar a pantalla negra", systemImage: "moon.fill")
+                }
+            }
+            Toggle("Pantalla negra al iniciar", isOn: $nightScreenOnStart)
+            Toggle("Boca abajo (sensor de proximidad)", isOn: $faceDown)
+            Picker("Indicador", selection: $indicator) {
+                Text("Ninguno").tag("none")
+                Text("Punto").tag("dot")
+                Text("Hora").tag("clock")
+            }
+        } header: {
+            Text("Modo noche")
+        } footer: {
+            Text(
+                "Pantalla en negro, brillo al mínimo y sin bloqueo automático. Mantén pulsado 2 s para ver la hora "
+                    + "y los controles. Boca abajo, el sensor apaga la pantalla entera; se aplica al entrar.")
+        }
+    }
+
+    private var shortcutsSection: some View {
+        Section {
+            Text("En Atajos están las acciones Iniciar noche, Terminar noche y Estado de la sesión.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("Atajos")
+        } footer: {
+            Text(
+                "Atajo \"Dormir\": activar el modo de concentración y después Iniciar noche. "
+                    + "Asígnalo en Ajustes > Botón de acción > Atajo.")
+        }
+    }
+
     private var logSection: some View {
         Section("Registro") {
             if status.recentLog.isEmpty {
@@ -129,7 +167,7 @@ struct TonightView: View {
             if model.isNightOpen {
                 model.stop()
             } else {
-                model.start(micSource: micSource)
+                model.start(micSource: micSource, nightScreen: nightScreenOnStart)
             }
         } label: {
             Label(
