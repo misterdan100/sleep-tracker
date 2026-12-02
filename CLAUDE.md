@@ -33,7 +33,7 @@ El plan completo, con la investigación y las fuentes, está en `PLAN.md`. Léel
 - **Modo noche:** la app se queda en primer plano con la pantalla en negro puro, brillo a 0 y sin bloqueo automático. Por defecto no enciende ningún píxel. Si hay indicador opcional, es tenue y cambia de posición cada minuto. El modo boca abajo con sensor de proximidad se prueba en la Fase 1. Tiempos y brillo en la clave `nightMode` de `config.json`; la lógica de posiciones y textos está en `SleepCore/NightMode.swift` y `SessionText.swift`.
 - **App Intents (iOS 26+):** `supportedModes` en lugar de `openAppWhenRun` (obsoleto). "Iniciar noche" es `.foreground(.immediate)` y no muestra diálogo para no encender la pantalla; las otras dos son `.background`. `statusBarHidden` queda obsoleto en iOS 27.3 (sustituto `.toolbarVisibility(_, for: .statusBar)`); con el SDK 27.2 no avisa.
 - La sesión de audio se activa **solo con la app en primer plano**. Categoría `.record`, modo `.measurement`. Se mantiene `UIBackgroundModes: audio` como respaldo por si el teléfono se bloquea.
-- **Modo silencio:** la app no puede activar el modo de concentración. El propietario activa Sueño en el Centro de control, y dos automatizaciones personales de Atajos (al activarse y al desactivarse Sueño, "Ejecutar inmediatamente") llaman a "Iniciar noche" y "Terminar noche". **El botón de Acción no se usa**: el propietario lo tiene ocupado (2026-12-01). La app expone tres App Intents (Iniciar noche, Terminar noche, Estado de la sesión) y no emite sonidos ni vibraciones durante la sesión.
+- **Modo silencio:** la app no puede activar un modo de concentración y no lo intenta. La noche se inicia con el botón de la app; el silencio del teléfono lo decide el propietario. **No se usan ni el botón de Acción** (ocupado, 2026-12-01) **ni el modo Sueño** (2026-12-02). La app expone tres App Intents (Iniciar noche, Terminar noche, Estado de la sesión) para Siri o atajos propios, y no emite sonidos ni vibraciones durante la sesión.
 - **Datos en archivos, sin base de datos.** Una carpeta por noche en `Documents/nights/<fecha_hora>/`: `windows.csv`, `events.json`, `night.json`, `clips/` y el audio completo en AAC mono. Umbrales en `config.json`, editable sin recompilar.
 - **Captura (sesión 3).** Detalle en los comentarios de `SleepCore/Config.swift` y `App/Audio/NightRecorder.swift`:
   - Ventana de 1 s con solapamiento 0,5: una fila de `windows.csv` cada 0,5 s con nivel (dBFS), las 5 clases mejores y la confianza de las clases vigiladas (`w_snoring`, `w_breathing`, ...).
@@ -122,7 +122,6 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
 
 ## Decisiones abiertas
 
-- Modo avión dentro de la automatización de Sueño, o solo modo de concentración.
 - Cuántas noches de audio completo conservar en el teléfono.
 - Boca arriba o boca abajo como modo habitual (se decide tras las dos noches de la Fase 1).
 
@@ -167,7 +166,7 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
   - Versión 0.1.0 (3) (run 46697226698): reintento del clasificador espaciado e inmediato al volver al frente. Comprobado en el teléfono en la sesión 4.
   - `session-3-audio` fusionada en `main`.
 - Pendiente de la Fase 1, fuera de la sesión 3: grabar un tramo con cada micrófono (selector de la pantalla de prueba). La alarma con la app en pantalla ya se comprobó en la sesión 4: no deja la captura esperando los 20 min.
-- 2026-12-01, sesión 4 (Fase 1) en curso, rama `session-4-night-mode`:
+- 2026-12-01/02, sesión 4 (Fase 1) cerrada, rama `session-4-night-mode` fusionada en `main`:
   - `SleepCore`: configuración del modo noche, protección contra marcas (posición del indicador y desplazamiento de los controles) y textos de las acciones; 37 pruebas pasan en Windows.
   - Capa Apple: pantalla negra (`NightModeView`), brillo, bloqueo automático y proximidad (`NightScreen`), `RecorderModel` compartido con las acciones, y las tres App Intents. Versión 0.1.0 (4) (run 46700556251) compiló a la primera y sin advertencias; IPA instalado.
   - Prueba en el iPhone con 0.1.0 (4), noche `2026-12-01_12-54-51`, iniciada con el botón de la app, boca abajo con proximidad:
@@ -185,5 +184,8 @@ Avisos conocidos de `swift test` en Windows: sin el Modo Desarrollador de Window
     - Filas sin clases: solo en los tramos en segundo plano (prueba de volver a la app) y en la interrupción.
   - 0.1.0 (6) (run 46753726553, sin advertencias, probado): en modo noche, una interrupción (alarma o llamada) muestra los controles con el brillo de `controlsBrightness`, para que el aviso de la alarma se vea; siguen visibles mientras dure y se ocultan 10 s después de reanudarse la captura.
   - Prueba en el iPhone con 0.1.0 (6), noche `2026-12-02_16-48-09` (1 min 24 s, iniciada con el botón de la app, alarma del Reloj al minuto): los controles aparecen en el mismo instante en que la alarma corta la captura ("controls shown (interruption)"); iOS avisa del fin a los 5 s, el primer intento falla otra vez con `'!pla'` y el reintento de 5 s reanuda: 15,5 s sin audio. Solo 4 filas sin clases, todas del corte. El propietario confirma que se ve bien.
-  - Puerta pendiente: que las automatizaciones de Sueño inician y terminan una noche (ninguna noche se ha iniciado todavía desde Atajos).
-- Pendiente para una sesión posterior (no la 4): cerrar al arrancar una noche que quedó abierta por un cierre de la app (hoy queda sin "ended" y con `night.json` desactualizado).
+  - Cierre (2026-12-02): el propietario no usa el modo Sueño, así que las automatizaciones salen de la ruta principal y quedan como opcionales. Las tres App Intents compilan y están en el bundle (`Metadata.appintents`), pero **nunca se han ejecutado en el teléfono**. Textos de la sección "Silencio" cambiados sin compilar (solo cadenas); entran en la próxima compilación.
+  - Entregable de la sesión 4 cumplido en lo que el propietario usa: modo noche que parece apagado, controles accesibles, proximidad, alarma visible y captura que se reanuda sola.
+- Pendiente para una sesión posterior: cerrar al arrancar una noche que quedó abierta por un cierre de la app (hoy queda sin "ended" y con `night.json` desactualizado).
+- Pendiente de la Fase 1 (fuera de la sesión 4): las dos noches completas, boca arriba y boca abajo, que necesita la sesión 5.
+- Próxima sesión: la 5 (diagnóstico con los registros de las dos noches y correcciones, modelo Fable).
